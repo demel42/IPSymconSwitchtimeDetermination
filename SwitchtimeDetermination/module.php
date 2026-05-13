@@ -102,7 +102,10 @@ class SwitchtimeDetermination extends IPSModule
         }
 
         $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
-        if ($time_definitions == false || count($time_definitions) == 0) {
+        if (is_array($time_definitions) == false) {
+            $time_definitions = [];
+        }
+        if (count($time_definitions) == 0) {
             $this->SendDebug(__FUNCTION__, 'at least one range must be defined', 0);
             $r[] = $this->Translate('At least one range must be defined');
         } else {
@@ -171,6 +174,9 @@ class SwitchtimeDetermination extends IPSModule
         $this->SendDebug(__FUNCTION__, 'old=' . print_r($oldInfo, true) . ', new=' . print_r($newInfo, true), 0);
         if ($this->version2num($oldInfo) < $this->version2num('1.2')) {
             $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+            if (is_array($time_definitions) == false) {
+                $time_definitions = [];
+            }
             for ($i = 0; $i < count($time_definitions); $i++) {
                 $offset = $time_definitions[$i]['offset'];
                 $unit = self::$TIMEUNIT_SECONDS;
@@ -191,6 +197,9 @@ class SwitchtimeDetermination extends IPSModule
         if ($this->version2num($oldInfo) < $this->version2num('1.3')) {
             $new_defs = [];
             $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+            if (is_array($time_definitions) == false) {
+                $time_definitions = [];
+            }
             foreach ($time_definitions as $time_def) {
                 $def = [
                     'name'   => $time_def['name'],
@@ -232,6 +241,9 @@ class SwitchtimeDetermination extends IPSModule
 
         if ($this->version2num($oldInfo) < $this->version2num('1.4')) {
             $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+            if (is_array($time_definitions) == false) {
+                $time_definitions = [];
+            }
             $actions = json_decode($this->ReadPropertyString('actions'), true);
 
             $new_defs = [];
@@ -263,6 +275,9 @@ class SwitchtimeDetermination extends IPSModule
         $this->MaintainReferences($propertyNames);
 
         $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+        if (is_array($time_definitions) == false) {
+            $time_definitions = [];
+        }
         foreach ($time_definitions as $time_def) {
             $varID = $time_def['varID'];
             if (IPS_VariableExists($varID)) {

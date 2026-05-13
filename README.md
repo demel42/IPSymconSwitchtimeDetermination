@@ -145,6 +145,10 @@ Es werden keine Variablenprofile angelegt.
 
 ## 7. Versions-Historie
 
+- 1.10 @ 11.05.2026 15:02
+  - Fix: Änderung von deprecated php code
+  - update submodule CommonStubs
+
 - 1.9 @ 02.01.2025 14:28
   - interne Änderung
   - update submodule CommonStubs
