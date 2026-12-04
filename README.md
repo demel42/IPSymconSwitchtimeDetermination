@@ -19,7 +19,7 @@
 Berechnung von täglichen Schaltzeiten.
 Die Verwendung von festen Zeit in Ereignissen gibt es unter Umständen ein paar Nachteile:
 - bei Verwendung von Astrozeiten (z.B. Sonnenauf- und Untergange) kann es sein, das z.B. im Sommer die morgendliche Aktion sehr früh erfolgt
-(weil Sonnenaufgang schon um kurz nach 5 Uhr ist), also vo dem Aufstehen.
+(weil Sonnenaufgang schon um kurz nach 5 Uhr ist), also vor dem Aufstehen.
 - keine Berücksichtigung von Wochenende und Feiertagen
 
 Daher bietet das Modul die Möglichkeit, das etwas besser zu konfigurieren:
@@ -53,7 +53,7 @@ Alternativ kann das Modul über [Module Control](https://www.symcon.de/service/d
 
 - Definition mindestens eines Schaltzeiten-Bereiches unter Angaben einer Bezeichnung (was auch die Bezeichnung der hierzu erzeugten Variablen ist).<br>
 - Angabe eines Wochenplans; diese Wochenplan kann über die Aktion _Wochenplan-Ereignis erzeugen_ angelegt werden (Funktion steht nur zur Verfügung, wenn die ID des Ereignisses leer ist).
-  Der Wochenplan kann natürlich auch mit meheren Instanzen geteil werden, einfach den passenden Plan eintragen.
+  Der Wochenplan kann natürlich auch mit mehreren Instanzen geteilt werden, einfach den passenden Plan eintragen.
   ![Wochenplan](docs/img/wochenplan.png?raw=true "Wochenplan")
 
 ## 4. Funktionsreferenz
@@ -71,11 +71,12 @@ Schaltzeiten neu berechnen, dabei ggfs (_force=true_) ein eventuell heute bereit
 | :------------------------ | :------ | :----------- | :----------- |
 | Instanz deaktivieren      | boolean | false        | Instanz temporär deaktivieren |
 |                           |         |              | |
-| Bereich-Definition        | array   |              | Defintion der Schaltzeit-Bereiche |
+| Bereich-Definition        | array   |              | Definition der Schaltzeit-Bereiche |
 | ... ID                    | integer |              | Fortlaufende Nummer der Bereiche, nur informativ und wird bei der Darstellung der Instanzseite ermittelt  |
 | ... Name                  | string  |              | Bezeichnung des Schaltzeit-Bereichs |
 | ... Referenz-Variable     | integer | 0            | Variable vom Typ ~UnixTimestamp _[1]_ |
-| ... Zeitversatz           | integer | 0            | Zeitversatz in Sekunden |
+| ... Zeitversatz           | integer | 0            | Zeitversatz zur Referenz (positiv oder negativ) |
+| ... Einheit               | integer | Minuten      | Einheit des Zeitversatzes (Sekunden, Minuten, Stunden) |
 | ... Ereignisse            | array   |              | optionale Liste von Ereignissen, die bei Setzen einer Schaltzeit angepasst werden sollen _[2]_ |
 | ... Aktionen              | array   |              | optionale Liste von Aktionen, die bei dem Erreichen einer Schaltzeit ausgeführt werden sollen |
 |                           |         |              | |
@@ -91,8 +92,9 @@ Schaltzeiten neu berechnen, dabei ggfs (_force=true_) ein eventuell heute bereit
 | Format                    | string  |              | Format für die String-Repräsentation _[6]_ |
 |                           |         |              | |
 
-_[1]_: wird keine Referenzvariable angegeben, wird damit automatisch der Startpunkt der enstrepchenden Aktion aus dem WOchenplan genommen - damit
-handelt es sich dann also eine feste Uhrzeit-Angabe.
+_[1]_: wird keine Referenzvariable angegeben, wird damit automatisch der Startpunkt der entsprechenden Aktion aus dem Wochenplan genommen - damit
+handelt es sich dann also um eine feste Uhrzeit-Angabe. Gibt es heute (bzw. nach Ablauf der heutigen Startzeit auch morgen) keinen Abschnitt für die Aktion im Wochenplan, wird keine Schaltzeit gesetzt (Wert 0, angegebene Ereignisse werden deaktiviert).<br>
+Ist eine Referenzvariable angegeben, die nicht (mehr) existiert, meldet die Instanz einen Konfigurationsfehler.
 
 _[2]_: Liste von Ereignissen, die bei Setzen einer Schaltzeit angepasst werden sollen.<br>
 Dabei muss es sich um _zyklische Ereignisse_ handeln; _Datumsintervall_ und _Zeitintervall_ sollte auf _einmalig_ stehen. Bei Setzen des korrespondierenden Schaltzeitpunkts
@@ -101,18 +103,19 @@ Dabei muss es sich um _zyklische Ereignisse_ handeln; _Datumsintervall_ und _Zei
 - ist kein Schaltzeitpunkt vorhanden (weil z.B. der Wochenplan inaktiv ist) wird das Ereignis auf _inaktiv_ gesetzt
 
 _[3]_: der Wochenplan muss den Bereich _Ruhephase_ mit der ID 0 enthalten sowie für jeden Bereich eine Aktion mit der ID ab 1 (entsprechend der Position in der Tabelle).<br>
-Im Plan wird dann für jede Aktion der Bereich definiert, innerhalb dess eine gültige Schaltzeit liegen darf; werden die Grenzen verletzt wird der jeweilige
+Im Plan wird dann für jede Aktion der Bereich definiert, innerhalb dessen eine gültige Schaltzeit liegen darf; werden die Grenzen verletzt wird der jeweilige
 Grenzwert (also die Anfangs- bzw Endezeit) verwendet, damit ist die Schaltzeit immer innerhalb des angegebenen Bereichs.
 Die anderen Zeiträume im Wochenplan sind durch die _Ruhephase_ zu belegen.
 
 _[4]_: Beispiel-Script siehe [docs/retrieve_holidays.php](docs/retrieve_holidays.php)<br>
+Das Ergebnis wird je Tag zwischengespeichert (bis zum Speichern der Konfiguration bzw. einem Neustart), das Script wird also pro Tag nur einmal aufgerufen.<br>
 Übergeben wird als _TSTAMP_ der zu prüfenden Zeitpunkt; der Rückgabewert ist im positiven Fall entweder _"true"_, _true_ oder der Name des Feiertags, andernfalls
 "false", _false_ oder ein Leerstring.
 
 _[5]_: ist der Schalter aktiv, werden die Schaltzeiten neu ermitteln, sobald sich ein Referenzwert ändert oder den Wochenplan angepasst wird.<br>
-Dabei gibt es noch eine Besonderheit: in manchen Module werden nur Uhrzeiten verwendet, nicht ein Zeitstempel; das kann u.U. zu dopelter Auslösung führen.
+Dabei gibt es noch eine Besonderheit: in manchen Module werden nur Uhrzeiten verwendet, nicht ein Zeitstempel; das kann u.U. zu doppelter Auslösung führen.
 Z.b. Astro-basierten Zeiten können sich so ändern, das bei Auslösen des ersten Zeitpunkts der nächste Zeitpunkt nicht nur gemäß Zeitstempeln sondern auch
-nach Uhrzeit in der Zukuft liegt (im Herbst ist der Sonnenaufgang jeden Tag um bis zu 2 min später - damit könnte, wenn nur die Uhrzeit betrachtet wird, der Schaltvorgang am gleichen
+nach Uhrzeit in der Zukunft liegt (im Herbst ist der Sonnenaufgang jeden Tag um bis zu 2 min später - damit könnte, wenn nur die Uhrzeit betrachtet wird, der Schaltvorgang am gleichen
 Tage zweifach stattfinden).
 Daher wird die Variable-Veränderung solange verzögert, bis die Uhrzeit in der Vergangenheit liegt.
 Zusätzlich bzw wenn der Schalter inaktiv ist, wird die Neuermittlung der Schaltzeitpunkte zu der angegebenen Uhrzeit durchgeführt.
@@ -126,8 +129,8 @@ Beispiel: mit der Formatangabe `H:i` wird die Uhrzeit des Zeitstempels als _hh:m
 | Bezeichnung                                  | Beschreibung |
 | :------------------------------------------- | :----------- |
 | Wochenplan-Ereignis erzeugen                 | Wochenplan passend zu den definierten Schaltzeit-Bereichen unterhalb der Instanz anlegen |
-| Bedingungen prüfen                           | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anppassen |
-| Bedingungen prüfen, heutigen Lauf ignorieren | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anppassen, dabei wird ein eventuell heute bereits erfolgter Lauf ignoriert  |
+| Bedingungen prüfen                           | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anpassen |
+| Bedingungen prüfen, heutigen Lauf ignorieren | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anpassen, dabei wird ein eventuell heute bereits erfolgter Lauf ignoriert  |
 
 ### Variablenprofile
 
@@ -145,77 +148,4 @@ Es werden keine Variablenprofile angelegt.
 
 ## 7. Versions-Historie
 
-- 1.10 @ 11.05.2026 15:02
-  - Fix: Änderung von deprecated php code
-  - update submodule CommonStubs
-
-- 1.9 @ 02.01.2025 14:28
-  - interne Änderung
-  - update submodule CommonStubs
-
-- 1.8 @ 06.02.2024 09:46
-  - Verbesserung: Angleichung interner Bibliotheken anlässlich IPS 7
-  - update submodule CommonStubs
-
-- 1.7 @ 03.11.2023 11:06
-  - Neu: Ermittlung von Speicherbedarf und Laufzeit (aktuell und für 31 Tage) und Anzeige im Panel "Information"
-  - update submodule CommonStubs
-
-- 1.6 @ 04.07.2023 14:44
-  - Vorbereitung auf IPS 7 / PHP 8.2
-  - update submodule CommonStubs
-    - Absicherung bei Zugriff auf Objekte und Inhalte
-
-- 1.5 @ 02.11.2022 09:57
-  - Fix: Fehler beim Hinzufügen von Schaltzeit-Bereichen
-
-- 1.4.3 @ 18.10.2022 19:50
-  - Fix: es wurden fehlerhafterweise bei jedem Schaltzeitpunkt alle Bereich ausgeführt
-
-- 1.4.2 @ 18.10.2022 16:26
-  - Fix: Ereignissen auch setzen, wenn der Zeitstempel unverändert bleibt
-
-- 1.4.1 @ 18.10.2022 15:22
-  - Fix: Verbesserung in MessageSink() um VM_UPDATE-Meldungen zu vermeiden
-
-- 1.4 @ 18.10.2022 10:47
-  - Neu: optionale Liste von Ereignissen könne auf den Schaltzeitpunkt gesetzt werden
-  - Neu: Oberfläche umstrukturiert
-  - Fix: weitere Korrekturen
-
-- 1.3.4 @ 16.10.2022 14:23
-  - Fix: weitere Korrekturen
-
-- 1.3.3 @ 10.10.2022 16:58
-  - Fix: Problem bei Veränderung von Schalt-Zeitstempeln bei "unverzüglich Neuermittlung"
-
-- 1.3.2 @ 09.10.2022 14:52
-  - Fix: Problem bei der wiederholten Ermittlung von Schalt-Zeitstempeln bei "unverzüglich Neuermittlung"
-
-- 1.3.1 @ 08.10.2022 18:11
-  - Fix: Behandlung von Sonderfällen bei der Auslösung von Aktionen
-
-- 1.3 @ 08.10.2022 15:50
-  - Neu: Umstellung des opionalen PHP-Scripts durch eine Liste von Aktionen (zur erleichterten Konfiguration)
-  - Fix: Behandlung von Sonderfällen bei der Auslösung von Aktionen
-  - Neu: Absicherung des Zugriffs via Semaphore
-  - Neu: Panel "Modul-Aktivität" zur besseren Nachvollziehbarkeit der Abläufe
-
-- 1.2 @ 07.10.2022 13:49
-  - Angabe der Zeiteinheit zum Zeitversatz (zur bequemeren Benutzung)
-  - update submodule CommonStubs
-    Fix: Update-Prüfung wieder funktionsfähig
-
-- 1.1.2 @ 07.10.2022 09:15
-  - Fehler in library.json und modul.json
-
-- 1.1.1 @ 07.10.2022 08:59
-  - Schreibfehler im README.md korrigiert
-  - Instanzseite etwas überarbeitet
-
-- 1.1 @ 06.10.2022 14:38
-  - Auswertung de Schalters "Ereignis aktiv" im Wochenplan - ist dieser nicht gesetzt, werden die Zeitstempel gelöscht etc
-  - optionale Angabe eines Formates für die Ausgabe in einer zusätzlichen Stringvariable pro Zeitstempel
-
-- 1.0 @ 05.10.2022 13:27
-  - Initiale Version
+Siehe [CHANGELOG.md](CHANGELOG.md).

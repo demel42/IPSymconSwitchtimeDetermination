@@ -10,14 +10,16 @@
 			"At least one range must be defined": "Mindestens ein Bereich muss definiert sein",
 			"Name for range {$actionID} must be defined": "Name für Bereich {$actionID} muss definiert sein",
 			"Reference variable for range {$actionID} must have variable profile \"~UnixTimestamp\"":
-				"Referenzvariable für range {$actionID} muss Variablenprofil \"~UnixTimestamp\" haben",
-			"Events for range {$actionID} must by cyclic events": "Events for range {$actionID} must be cyclic events",
+				"Referenzvariable für Bereich {$actionID} muss Variablenprofil \"~UnixTimestamp\" haben",
+			"Reference variable for range {$actionID} does not exist": "Referenzvariable für Bereich {$actionID} existiert nicht",
+			"Events for range {$actionID} must by cyclic events": "Ereignisse für Bereich {$actionID} müssen zyklische Ereignisse sein",
 
 			"__function__": "CheckModuleUpdate",
 			"Add time unit and recalculate time offset": "Zeiteinheit hinzufügen und Zeitversatz umberechnen",
 			"Fix timeunit of offset": "Einheit des Zeitversatzes korrigieren",
 			"Create actions from possibly configured PHP code": "Erzeuge Aktionen aus eventuell konfiguriertem PHP-Code",
 			"Move actions to the switchtime range definitions": "Aktionen in die Schaltzeit-Bereich-Definitionen verschieben",
+			"Clear the obsolete list of actions": "Veraltete Aktionsliste leeren",
 
 			"__properties__": "",
 			"Disable instance": "Instanz deaktivieren",

@@ -71,7 +71,10 @@ class SwitchtimeDetermination extends IPSModule
         parent::MessageSink($timestamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
-            IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',"CheckConditions", false);');
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                IPS_RunScriptText('IPS_RequestAction(' . $this->InstanceID . ',"CheckConditions", false);');
+            }
         }
 
         if (IPS_GetKernelRunlevel() == KR_READY && $message == VM_UPDATE && $data[1] == true /* changed */) {
@@ -83,6 +86,18 @@ class SwitchtimeDetermination extends IPSModule
             $this->SendDebug(__FUNCTION__, 'timestamp=' . $timestamp . ', senderID=' . $senderID . ', message=' . $message . ', data=' . print_r($data, true), 0);
             $this->MaintainTimer('CheckConditions', 1000);
         }
+    }
+
+    private function GetTimeDefinitions()
+    {
+        $time_definitions = @json_decode($this->ReadPropertyString('time_definitions'), true);
+        return is_array($time_definitions) ? $time_definitions : [];
+    }
+
+    private function GetState()
+    {
+        $jstate = @json_decode($this->ReadAttributeString('state'), true);
+        return is_array($jstate) ? $jstate : [];
     }
 
     private function CheckModuleConfiguration()
@@ -118,6 +133,10 @@ class SwitchtimeDetermination extends IPSModule
                     continue;
                 }
                 $varID = $time_def['varID'];
+                if ($this->IsValidID($varID) && IPS_VariableExists($varID) == false) {
+                    $this->SendDebug(__FUNCTION__, '"varID" for range ' . $actionID . ' does not exist', 0);
+                    $r[] = $this->TranslateFormat('Reference variable for range {$actionID} does not exist', ['{$actionID}' => $actionID]);
+                }
                 if (IPS_VariableExists($varID)) {
                     $var = IPS_GetVariable($varID);
                     $varprof = $var['VariableCustomProfile'];
@@ -164,6 +183,13 @@ class SwitchtimeDetermination extends IPSModule
 
         if ($this->version2num($oldInfo) < $this->version2num('1.4')) {
             $r[] = $this->Translate('Move actions to the switchtime range definitions');
+        }
+
+        if ($this->version2num($oldInfo) < $this->version2num('1.10.1')) {
+            $actions = @json_decode($this->ReadPropertyString('actions'), true);
+            if (is_array($actions) && $actions != []) {
+                $r[] = $this->Translate('Clear the obsolete list of actions');
+            }
         }
 
         return $r;
@@ -244,7 +270,10 @@ class SwitchtimeDetermination extends IPSModule
             if (is_array($time_definitions) == false) {
                 $time_definitions = [];
             }
-            $actions = json_decode($this->ReadPropertyString('actions'), true);
+            $actions = @json_decode($this->ReadPropertyString('actions'), true);
+            if (is_array($actions) == false) {
+                $actions = [];
+            }
 
             $new_defs = [];
             for ($actionID = 1; $actionID <= count($time_definitions); $actionID++) {
@@ -261,6 +290,10 @@ class SwitchtimeDetermination extends IPSModule
             IPS_SetProperty($this->InstanceID, 'time_definitions', json_encode($new_defs));
         }
 
+        if ($this->version2num($oldInfo) < $this->version2num('1.10.1')) {
+            IPS_SetProperty($this->InstanceID, 'actions', json_encode([]));
+        }
+
         return '';
     }
 
@@ -274,10 +307,9 @@ class SwitchtimeDetermination extends IPSModule
         ];
         $this->MaintainReferences($propertyNames);
 
-        $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
-        if (is_array($time_definitions) == false) {
-            $time_definitions = [];
-        }
+        $this->SetBuffer('HolidayCache', '');
+
+        $time_definitions = $this->GetTimeDefinitions();
         foreach ($time_definitions as $time_def) {
             $varID = $time_def['varID'];
             if (IPS_VariableExists($varID)) {
@@ -362,7 +394,7 @@ class SwitchtimeDetermination extends IPSModule
         $this->FindVariables($this->InstanceID, $objList);
         foreach ($objList as $obj) {
             $ident = $obj['ObjectIdent'];
-            if (!in_array($ident, $varList)) {
+            if (in_array($ident, $varList) == false) {
                 $this->SendDebug(__FUNCTION__, 'unregister variable: ident=' . $ident, 0);
                 $this->UnregisterVariable($ident);
             }
@@ -412,7 +444,7 @@ class SwitchtimeDetermination extends IPSModule
             'caption' => 'Disable instance'
         ];
 
-        $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+        $time_definitions = $this->GetTimeDefinitions();
         for ($i = 0; $i < count($time_definitions); $i++) {
             $time_definitions[$i]['id'] = $i + 1;
         }
@@ -531,14 +563,14 @@ class SwitchtimeDetermination extends IPSModule
         $formElements[] = [
             'name'    => 'eventID',
             'type'    => 'SelectEvent',
-            'width'   => '500px',
+            'width'   => '800px',
             'caption' => 'Weekplan event',
         ];
 
         $formElements[] = [
             'name'    => 'holiday_scriptID',
             'type'    => 'SelectScript',
-            'width'   => '500px',
+            'width'   => '800px',
             'caption' => 'Script for recognizing holidays (treat like Sundays)',
         ];
 
@@ -670,6 +702,17 @@ class SwitchtimeDetermination extends IPSModule
         $isHoliday = false;
         $holiday_scriptID = $this->ReadPropertyInteger('holiday_scriptID');
         if (IPS_ScriptExists($holiday_scriptID)) {
+            // Ergebnis je Tag zwischenspeichern, das Script wird sonst bei jeder Berechnung mehrfach aufgerufen
+            $day = date('Y-m-d', $tstamp);
+            $cache = @json_decode($this->GetBuffer('HolidayCache'), true);
+            if (is_array($cache) == false) {
+                $cache = [];
+            }
+            if (isset($cache[$day])) {
+                $this->SendDebug(__FUNCTION__, '... day=' . $day . ', isHoliday=' . $this->bool2str($cache[$day]) . ' (cached)', 0);
+                return $cache[$day];
+            }
+
             $params = [
                 'TSTAMP' => $tstamp,
             ];
@@ -679,6 +722,15 @@ class SwitchtimeDetermination extends IPSModule
             if (is_null($isHoliday)) {
                 $isHoliday = $s != '';
             }
+
+            $today = date('Y-m-d');
+            foreach (array_keys($cache) as $d) {
+                if ($d < $today) {
+                    unset($cache[$d]);
+                }
+            }
+            $cache[$day] = $isHoliday;
+            $this->SetBuffer('HolidayCache', json_encode($cache));
         }
         return $isHoliday;
     }
@@ -758,8 +810,16 @@ class SwitchtimeDetermination extends IPSModule
 
         $this->SendDebug(__FUNCTION__, $this->PrintTimer('CheckConditions') . ', ' . $this->PrintTimer('ExecuteAction'), 0);
 
+        $eventID = $this->ReadPropertyInteger('eventID');
+        if (IPS_EventExists($eventID) == false) {
+            $this->SendDebug(__FUNCTION__, 'weekplan event ' . $eventID . ' does not exist => skip', 0);
+            $this->AddModuleActivity('weekplan event ' . $eventID . ' does not exist => skip');
+            return;
+        }
+
         if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
-            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
+            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID . ' => retry in 1s', 0);
+            $this->MaintainTimer('CheckConditions', 1000);
             return;
         }
 
@@ -770,10 +830,9 @@ class SwitchtimeDetermination extends IPSModule
 
         $random = $this->ReadPropertyInteger('random');
         $update_promptly = $this->ReadPropertyBoolean('update_promptly');
-        $eventID = $this->ReadPropertyInteger('eventID');
         $event = IPS_GetEvent($eventID);
 
-        $jstate = json_decode($this->ReadAttributeString('state'), true);
+        $jstate = $this->GetState();
         $this->SendDebug(__FUNCTION__, 'state=' . print_r($jstate, true), 0);
 
         $check_tstamp = 0;
@@ -781,7 +840,7 @@ class SwitchtimeDetermination extends IPSModule
 
         $date_format = $this->ReadPropertyString('date_format');
 
-        $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+        $time_definitions = $this->GetTimeDefinitions();
         for ($actionID = 1; $actionID <= count($time_definitions); $actionID++) {
             $time_def = $time_definitions[$actionID - 1];
             $this->SendDebug(__FUNCTION__, 'time_def=' . print_r($time_def, true), 0);
@@ -796,7 +855,7 @@ class SwitchtimeDetermination extends IPSModule
             $old_date = $this->GetTstampOfMidnight($old_tstamp);
             $this->SendDebug(__FUNCTION__, 'name=' . $time_def['name'] . ', actionID=' . $actionID . ', old_tstamp=' . $this->date2str($old_tstamp), 0);
 
-            $exec_tstamp = isset($jstate['executed'][$actionID]) ? $jstate['executed'][$actionID] : 0;
+            $exec_tstamp = $jstate['executed'][$actionID] ?? 0;
             $exec_sec = $this->GetSecFromMidnight(date('H:i:s', $exec_tstamp));
             $exec_date = $this->GetTstampOfMidnight($exec_tstamp);
             $this->SendDebug(__FUNCTION__, '... exec_tstamp=' . $this->date2str($exec_tstamp), 0);
@@ -824,65 +883,74 @@ class SwitchtimeDetermination extends IPSModule
                     $ref_tstamp = 0;
                     $cond[] = 'no ref';
 
-                    $new_tstamp = $now_date;
-                    $wday = (int) date('N', $new_tstamp) - 1;
-                    if ($wday != 6 && $this->IsHoliday($new_tstamp)) {
-                        $wday = 6;
-                    }
-                    $boundaries = $this->GetBoundaries($actionID, $event, $new_tstamp, $wday);
-                    $new_tstamp += $this->GetSecFromMidnight($boundaries['start']);
-                    if ($new_tstamp <= $now_tstamp) {
-                        $new_tstamp = $now_date + 86400;
-                        $wday = (int) date('N', $new_tstamp) - 1;
-                        if ($wday != 6 && $this->IsHoliday($new_tstamp)) {
+                    // Beginn des Abschnitts im Wochenplan heute bzw. morgen; gibt es keinen, wird nicht geschaltet
+                    $new_tstamp = 0;
+                    $tomorrow_date = mktime(0, 0, 0, (int) date('n', $now_date), (int) date('j', $now_date) + 1, (int) date('Y', $now_date));
+                    foreach ([$now_date, $tomorrow_date] as $day_tstamp) {
+                        $wday = (int) date('N', $day_tstamp) - 1;
+                        if ($wday != 6 && $this->IsHoliday($day_tstamp)) {
                             $wday = 6;
                         }
-                        $boundaries = $this->GetBoundaries($actionID, $event, $new_tstamp, $wday);
-                        $new_tstamp += $this->GetSecFromMidnight($boundaries['start']);
+                        $boundaries = $this->GetBoundaries($actionID, $event, $day_tstamp, $wday);
+                        if ($boundaries['start'] == '') {
+                            continue;
+                        }
+                        $tstamp = $day_tstamp + $this->GetSecFromMidnight($boundaries['start']);
+                        if ($tstamp > $now_tstamp) {
+                            $new_tstamp = $tstamp;
+                            break;
+                        }
+                    }
+                    if ($new_tstamp == 0) {
+                        $cond[] = 'no range in weekplan';
                     }
                 }
 
-                if ($random > 0) {
-                    $rand_offset = rand(0, $random);
-                    $new_tstamp += $rand_offset;
-                    $cond[] = 'random=' . $rand_offset . 's';
-                }
+                if ($new_tstamp > 0) {
+                    if ($random > 0) {
+                        $rand_offset = rand(0, $random);
+                        $new_tstamp += $rand_offset;
+                        $cond[] = 'random=' . $rand_offset . 's';
+                    }
 
-                $new_date = $this->GetTstampOfMidnight($new_tstamp);
-                $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
-                $wday = (int) date('N', $new_tstamp) - 1;
-                $cond[] = 'wday=' . $wday;
+                    $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
+                    $wday = (int) date('N', $new_tstamp) - 1;
+                    $cond[] = 'wday=' . $wday;
 
-                $this->SendDebug(__FUNCTION__, '... new_tstamp=' . $this->date2str($new_tstamp) . ', wday=' . $wday, 0);
+                    $this->SendDebug(__FUNCTION__, '... new_tstamp=' . $this->date2str($new_tstamp) . ', wday=' . $wday, 0);
 
-                if ($wday != 6 && $this->IsHoliday($new_tstamp)) {
-                    $wday = 6; // Sonntag
-                    $this->SendDebug(__FUNCTION__, '... is holiday, wday => ' . $wday, 0);
-                    $cond[] = 'holiday (wday=6)';
-                }
+                    if ($wday != 6 && $this->IsHoliday($new_tstamp)) {
+                        $wday = 6; // Sonntag
+                        $this->SendDebug(__FUNCTION__, '... is holiday, wday => ' . $wday, 0);
+                        $cond[] = 'holiday (wday=6)';
+                    }
 
-                $boundaries = $this->GetBoundaries($actionID, $event, $new_tstamp, $wday);
-                $start = $boundaries['start'];
-                $end = $boundaries['end'];
-                $this->SendDebug(__FUNCTION__, '... found range: start=' . $start . ', end=' . $end, 0);
-                if ($start != '') {
-                    $start_sec = $this->GetSecFromMidnight($start);
-                    if ($new_sec < $start_sec) {
-                        $new_tstamp = $new_tstamp - $new_sec + $start_sec;
-                        $this->SendDebug(__FUNCTION__, '... before start boundary, adjusted new_tstamp=' . $this->date2str($new_tstamp), 0);
-                        $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
-                        $cond[] = 'before ' . $start;
+                    $boundaries = $this->GetBoundaries($actionID, $event, $new_tstamp, $wday);
+                    $start = $boundaries['start'];
+                    $end = $boundaries['end'];
+                    $this->SendDebug(__FUNCTION__, '... found range: start=' . $start . ', end=' . $end, 0);
+                    if ($start != '') {
+                        $start_sec = $this->GetSecFromMidnight($start);
+                        if ($new_sec < $start_sec) {
+                            $new_tstamp = $new_tstamp - $new_sec + $start_sec;
+                            $this->SendDebug(__FUNCTION__, '... before start boundary, adjusted new_tstamp=' . $this->date2str($new_tstamp), 0);
+                            $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
+                            $cond[] = 'before ' . $start;
+                        }
+                    }
+                    if ($end != '') {
+                        $end_sec = $this->GetSecFromMidnight($end);
+                        if ($new_sec > $end_sec) {
+                            $new_tstamp = $new_tstamp - $new_sec + $end_sec;
+                            $this->SendDebug(__FUNCTION__, '... after end boundary, adjusted new_tstamp=' . $this->date2str($new_tstamp), 0);
+                            $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
+                            $cond[] = 'after ' . $end;
+                        }
                     }
                 }
-                if ($end != '') {
-                    $end_sec = $this->GetSecFromMidnight($end);
-                    if ($new_sec > $end_sec) {
-                        $new_tstamp = $new_tstamp - $new_sec + $end_sec;
-                        $this->SendDebug(__FUNCTION__, '... after end boundary, adjusted new_tstamp=' . $this->date2str($new_tstamp), 0);
-                        $new_sec = $this->GetSecFromMidnight(date('H:i:s', $new_tstamp));
-                        $cond[] = 'after ' . $end;
-                    }
-                }
+
+                $new_date = $new_tstamp ? $this->GetTstampOfMidnight($new_tstamp) : 0;
+                $new_sec = $new_tstamp ? $this->GetSecFromMidnight(date('H:i:s', $new_tstamp)) : 0;
 
                 if ($new_tstamp == $old_tstamp) {
                     $this->SendDebug(__FUNCTION__, '... ident=' . $ident . ' remains unchanged at ' . $this->date2str($new_tstamp), 0);
@@ -1040,19 +1108,24 @@ class SwitchtimeDetermination extends IPSModule
 
         $this->SendDebug(__FUNCTION__, $this->PrintTimer('CheckConditions') . ', ' . $this->PrintTimer('ExecuteAction'), 0);
 
-        $now_tstamp = time();
-
         if (IPS_SemaphoreEnter($this->SemaphoreID, self::$semaphoreTM) == false) {
-            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID, 0);
+            // nicht aufgeben, sonst fällt die Aktion aus
+            $this->SendDebug(__FUNCTION__, 'unable to lock sempahore ' . $this->SemaphoreID . ' => retry in 1s', 0);
+            $this->MaintainTimer('ExecuteAction', 1000);
             return;
         }
 
+        $now_tstamp = time();
+
         $action_tstamp = 0;
 
-        $jstate = json_decode($this->ReadAttributeString('state'), true);
+        // Aktionen erst nach Verlassen der Semaphore ausführen
+        $runs = [];
+
+        $jstate = $this->GetState();
         $this->SendDebug(__FUNCTION__, 'state=' . print_r($jstate, true), 0);
 
-        $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+        $time_definitions = $this->GetTimeDefinitions();
         for ($actionID = 1; $actionID <= count($time_definitions); $actionID++) {
             $time_def = $time_definitions[$actionID - 1];
 
@@ -1061,30 +1134,15 @@ class SwitchtimeDetermination extends IPSModule
 
             $this->SendDebug(__FUNCTION__, 'name=' . $time_def['name'] . ', actionID=' . $actionID . ', cur_tstamp=' . $this->date2str($cur_tstamp), 0);
 
-            $exec_tstamp = isset($jstate['executed'][$actionID]) ? $jstate['executed'][$actionID] : 0;
+            $exec_tstamp = $jstate['executed'][$actionID] ?? 0;
             $this->SendDebug(__FUNCTION__, '... exec_tstamp=' . $this->date2str($exec_tstamp), 0);
 
-            // es gibt manchmal gewisse Verzögerungen im Timer-Aufruf
+            // es gibt manchmal gewisse Verzögerungen im Timer-Aufruf (bzw. Wiederholung, wenn die Semaphore belegt war);
+            // eine bereits ausgeführte Schaltzeit wird nicht erneut ausgeführt
             $diff = $now_tstamp - $cur_tstamp;
-            if ($diff >= 0 && $diff < 5) {
+            if ($cur_tstamp > 0 && $diff >= 0 && $diff < 60 && $exec_tstamp < $cur_tstamp) {
                 if (isset($time_def['actions'])) {
-                    $_msg = [];
-
-                    $actions = $time_def['actions'];
-                    for ($i = 0; $i < count($actions); $i++) {
-                        $a = $actions[$i];
-                        $action = json_decode($a['action'], true);
-                        $params = $action['parameters'];
-                        $params['actionID'] = $actionID;
-                        @$r = IPS_RunAction($action['actionID'], $params);
-                        $this->SendDebug(__FUNCTION__, '... IPS_RunAction(' . $action['actionID'] . ', ' . print_r($params, true) . ') => ' . $r, 0);
-                        $_msg[] = (string) $i . ($r ? '=ok' : '=fail');
-                    }
-
-                    if ($_msg != []) {
-                        $msg = 'time-definition ' . $actionID . ': run entry ' . implode(', ', $_msg);
-                        $this->AddModuleActivity($msg);
-                    }
+                    $runs[$actionID] = $time_def['actions'];
                 }
                 $jstate['executed'][$actionID] = $now_tstamp;
                 $this->SendDebug(__FUNCTION__, '... new exec_tstamp=' . $this->date2str($now_tstamp), 0);
@@ -1106,6 +1164,29 @@ class SwitchtimeDetermination extends IPSModule
 
         IPS_SemaphoreLeave($this->SemaphoreID);
 
+        foreach ($runs as $actionID => $actions) {
+            $_msg = [];
+            for ($i = 0; $i < count($actions); $i++) {
+                $a = $actions[$i];
+                $action = @json_decode((string) ($a['action'] ?? ''), true);
+                if (is_array($action) == false || isset($action['actionID']) == false) {
+                    $this->SendDebug(__FUNCTION__, '... entry ' . $i . ' has no action => skip', 0);
+                    $_msg[] = (string) $i . '=empty';
+                    continue;
+                }
+                $params = (array) ($action['parameters'] ?? []);
+                $params['actionID'] = $actionID;
+                @$r = IPS_RunAction($action['actionID'], $params);
+                $this->SendDebug(__FUNCTION__, '... IPS_RunAction(' . $action['actionID'] . ', ' . print_r($params, true) . ') => ' . $r, 0);
+                $_msg[] = (string) $i . ($r ? '=ok' : '=fail');
+            }
+
+            if ($_msg != []) {
+                $msg = 'time-definition ' . $actionID . ': run entry ' . implode(', ', $_msg);
+                $this->AddModuleActivity($msg);
+            }
+        }
+
         $timer = $this->GetTimerByName('ExecuteAction');
         $msg = 'next execution=' . $this->date2str($timer['NextRun']);
 
@@ -1115,9 +1196,9 @@ class SwitchtimeDetermination extends IPSModule
     private function GetSecFromMidnight($str)
     {
         $r = explode(':', $str);
-        $h = isset($r[0]) ? intval($r[0]) : 0;
-        $m = isset($r[1]) ? intval($r[1]) : 0;
-        $s = isset($r[2]) ? intval($r[2]) : 0;
+        $h = intval($r[0] ?? 0);
+        $m = intval($r[1] ?? 0);
+        $s = intval($r[2] ?? 0);
         return $h * 3600 + $m * 60 + $s;
     }
 
@@ -1143,11 +1224,11 @@ class SwitchtimeDetermination extends IPSModule
 
         $eventID = IPS_CreateEvent(EVENTTYPE_SCHEDULE);
         IPS_SetEventScheduleAction($eventID, 0, $this->Translate('Rest period'), $colors[0], '');
-        $time_definitions = json_decode($this->ReadPropertyString('time_definitions'), true);
+        $time_definitions = $this->GetTimeDefinitions();
         for ($actionID = 1; $actionID <= count($time_definitions); $actionID++) {
             $time_def = $time_definitions[$actionID - 1];
             $name = $time_def['name'];
-            $color = isset($colors[$actionID]) ? $colors[$actionID] : 0;
+            $color = $colors[$actionID] ?? 0;
             IPS_SetEventScheduleAction($eventID, $actionID, $name, $color, '');
         }
         IPS_SetEventScheduleGroup($eventID, 0, 0b1111111);
