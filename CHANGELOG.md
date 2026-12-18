@@ -1,5 +1,14 @@
 # Versions-Historie
 
+- 1.11 @ 18.12.2026 15:11
+  - Neu: optional Darstellungen statt Variablenprofilen für die Variablen mit Standardprofilen (ab Symcon 9.0; Voreinstellung bei neuen Instanzen)
+  - Änderung: Konfigurationsformular: Modul-Informationen und Ressourcenverbrauch im Experten-Bereich, Version in der Kopfzeile
+  - Änderung: Mindestversion Symcon 8.0
+  - update submodule CommonStubs
+    - Darstellungen statt Variablenprofilen
+    - Formular: Panel „Protokollierung und Debug“, Modul-Informationen als Dialog und auch im Debug
+    - bestehende Instanzen behalten beim Update die Variablenprofile (über `Migrate()`)
+
 - 1.10.1 @ 10.12.2026 08:55
   - Fix: bei deaktivierter Instanz wurden beim Systemstart trotzdem die Bedingungen geprüft
   - Fix: Aktionen konnten ausfallen, wenn zum Schaltzeitpunkt gerade eine Neuberechnung lief (z. B. Aufruf des Feiertags-Scripts); die Ausführung wird nun wiederholt und eine Schaltzeit nicht doppelt ausgeführt

@@ -53,17 +53,29 @@ class SwitchtimeDetermination extends IPSModule
         $this->RegisterPropertyString('update_time', '{"hour":0,"minute":0,"second":0}');
         $this->RegisterPropertyBoolean('update_promptly', true);
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('state', json_encode([]));
 
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
 
-        $this->InstallVarProfiles(false);
-
         $this->RegisterTimer('CheckConditions', 0, $this->GetModulePrefix() . '_CheckConditions(' . $this->InstanceID . ', false);');
         $this->RegisterTimer('ExecuteAction', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "ExecuteAction", "");');
 
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+    }
+
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
     }
 
     public function MessageSink($timestamp, $senderID, $message, $data)
@@ -301,6 +313,11 @@ class SwitchtimeDetermination extends IPSModule
     {
         parent::ApplyChanges();
 
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
+
         $propertyNames = [
             'eventID',
             'holiday_scriptID',
@@ -374,7 +391,7 @@ class SwitchtimeDetermination extends IPSModule
             $time_def = $time_definitions[$actionID - 1];
             $ident = self::$ident_raw_pfx . $actionID;
             $name = $time_def['name'];
-            $this->MaintainVariable($ident, $name, VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
+            $this->CommonMaintainVariable($ident, $name, VARIABLETYPE_INTEGER, '~UnixTimestamp', $vpos++, true);
             $varList[] = $ident;
         }
 
@@ -385,7 +402,7 @@ class SwitchtimeDetermination extends IPSModule
                 $time_def = $time_definitions[$actionID - 1];
                 $ident = self::$ident_fmt_pfx . $actionID;
                 $name = $time_def['name'] . $this->Translate(' (formatted)');
-                $this->MaintainVariable($ident, $name, VARIABLETYPE_STRING, '', $vpos++, true);
+                $this->CommonMaintainVariable($ident, $name, VARIABLETYPE_STRING, '', $vpos++, true);
                 $varList[] = $ident;
             }
         }
@@ -602,6 +619,8 @@ class SwitchtimeDetermination extends IPSModule
             'caption' => 'Additional variables',
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
         return $formElements;
     }
 
@@ -612,7 +631,7 @@ class SwitchtimeDetermination extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -642,7 +661,15 @@ class SwitchtimeDetermination extends IPSModule
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = [
+            'type'     => 'ExpansionPanel',
+            'caption'  => 'Expert area',
+            'expanded' => false,
+            'items'    => [
+                $this->GetInformationFormItem(),
+            ],
+        ];
+
         $formActions[] = $this->GetReferencesFormAction();
         $formActions[] = $this->GetModuleActivityFormAction();
 
