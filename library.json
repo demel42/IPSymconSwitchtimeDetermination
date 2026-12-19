@@ -4,9 +4,9 @@
 	"author": "Ch. Damsky",
 	"url": "https://github.com/demel42/IPSymconSwitchtimeDetermination.git",
 	"compatibility": {
-		"version": "8.0"
+		"version": "8.2"
 	},
-	"version": "1.11",
-	"build": 40,
-	"date": 1797603064
+	"version": "2.0",
+	"build": 41,
+	"date": 1797686268
 }

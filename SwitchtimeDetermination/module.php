@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class SwitchtimeDetermination extends IPSModule
+class SwitchtimeDetermination extends IPSModuleStrict
 {
     use SwitchtimeDetermination\StubsCommonLib;
     use SwitchtimeDeterminationLocalLib;
@@ -17,7 +17,7 @@ class SwitchtimeDetermination extends IPSModule
 
     private $SemaphoreID;
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -30,7 +30,7 @@ class SwitchtimeDetermination extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -66,7 +66,7 @@ class SwitchtimeDetermination extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    public function Migrate($JSONData)
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -78,7 +78,7 @@ class SwitchtimeDetermination extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($timestamp, $senderID, $message, $data)
+    public function MessageSink(int $timestamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($timestamp, $senderID, $message, $data);
 
@@ -309,7 +309,7 @@ class SwitchtimeDetermination extends IPSModule
         return '';
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -697,7 +697,7 @@ class SwitchtimeDetermination extends IPSModule
         return $r;
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->LocalRequestAction($ident, $value)) {
             return;
@@ -826,7 +826,7 @@ class SwitchtimeDetermination extends IPSModule
         return $ret;
     }
 
-    public function CheckConditions(bool $force)
+    public function CheckConditions(bool $force): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             $this->SendDebug(__FUNCTION__, $this->GetStatusText() . ' => skip', 0);
