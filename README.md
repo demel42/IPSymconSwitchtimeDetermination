@@ -129,6 +129,8 @@ _[6]_: hiermit kann für jede Zeitstempel-Variable eine Zusatz-Variable erzeugt 
 unterstützte Formate siehe [hier](https://www.php.net/manual/de/datetime.format.php).
 Beispiel: mit der Formatangabe `H:i` wird die Uhrzeit des Zeitstempels als _hh:mm_ in einer zusätzlichen String-Variable abgelegt.
 
+Im Panel _Protokollierung und Debug_ stehen die Schaltflächen _Modul-Informationen_ und _Ressourcenverbrauch_.
+
 #### Aktionen
 
 | Bezeichnung                                  | Beschreibung |
@@ -136,7 +138,6 @@ Beispiel: mit der Formatangabe `H:i` wird die Uhrzeit des Zeitstempels als _hh:m
 | Wochenplan-Ereignis erzeugen                 | Wochenplan passend zu den definierten Schaltzeit-Bereichen unterhalb der Instanz anlegen |
 | Bedingungen prüfen                           | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anpassen |
 | Bedingungen prüfen, heutigen Lauf ignorieren | Bedingungen prüfen und ggfs Variablen der Schaltzeiten anpassen, dabei wird ein eventuell heute bereits erfolgter Lauf ignoriert  |
-| Experten-Bereich | Modul-Informationen, Ressourcenverbrauch |
 
 ### Variablenprofile
 

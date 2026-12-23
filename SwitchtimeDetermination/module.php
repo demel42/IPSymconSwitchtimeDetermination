@@ -621,6 +621,8 @@ class SwitchtimeDetermination extends IPSModuleStrict
 
         $formElements[] = $this->GetPresentationFormItem();
 
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements());
+
         return $formElements;
     }
 
@@ -658,15 +660,6 @@ class SwitchtimeDetermination extends IPSModuleStrict
                     'onClick' => $this->GetModulePrefix() . '_CheckConditions(' . $this->InstanceID . ', true);',
                     'caption' => 'Check conditions, ignore today\'s run',
                 ],
-            ],
-        ];
-
-        $formActions[] = [
-            'type'     => 'ExpansionPanel',
-            'caption'  => 'Expert area',
-            'expanded' => false,
-            'items'    => [
-                $this->GetInformationFormItem(),
             ],
         ];
 

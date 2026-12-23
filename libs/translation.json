@@ -1,7 +1,7 @@
 {
 	"translations": {
 		"de": {
-			"__options__": "Timeunit",
+			"__options: Timeunit__": "",
 			"Seconds": "Sekunden",
 			"Minutes": "Minuten",
 			"Hours": "Stunden",

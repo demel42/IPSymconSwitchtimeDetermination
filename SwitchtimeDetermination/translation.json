@@ -3,7 +3,7 @@
 		"de": {
 			"Switchtime determination": "Schaltzeit ermitteln",
 
-			"__function__": "CheckConfiguration",
+			"__function: CheckConfiguration__": "",
 			"Weekplan event must be defined": "Wochenplan-Ereignis muss angegeben sein",
 			"Weekplan event has the wrong event type": "Wochenplan-Ereignis hat den falschen Ereignis-Typ",
 
@@ -14,7 +14,7 @@
 			"Reference variable for range {$actionID} does not exist": "Referenzvariable für Bereich {$actionID} existiert nicht",
 			"Events for range {$actionID} must by cyclic events": "Ereignisse für Bereich {$actionID} müssen zyklische Ereignisse sein",
 
-			"__function__": "CheckModuleUpdate",
+			"__function: CheckModuleUpdate__": "",
 			"Add time unit and recalculate time offset": "Zeiteinheit hinzufügen und Zeitversatz umberechnen",
 			"Fix timeunit of offset": "Einheit des Zeitversatzes korrigieren",
 			"Create actions from possibly configured PHP code": "Erzeuge Aktionen aus eventuell konfiguriertem PHP-Code",
@@ -58,7 +58,7 @@
 			"Check conditions": "Bedingungen prüfen",
 			"Check conditions, ignore today's run": "Bedingungen prüfen, heutigen Lauf ignorieren",
 
-			"__action__": "CreateWeekplanEvent",
+			"__action: CreateWeekplanEvent__": "",
 			"Rest period": "Ruhephase",
 			"Switchtime ranges": "Schaltzeit-Bereiche",
 
